@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Target Breadth — One Weak Point, or Many?</title>
+<style>
+:root{
+  --bg:#ffffff;
+  --surface:#f3f5f8;
+  --text-primary:#1a1d24;
+  --text-secondary:#5b6472;
+  --text-tertiary:#8b93a1;
+  --blue-9:#2f6fed;
+  --leaf:#bfe3b0; --leafvein:#5b9c4a; --leafdot:#3f8f4f; --petiole:#7a8f4a;
+  --alive:#caa15a; --dead:#352a23; --hypha:#7a5a35;
+  --gray-5:#cfd3da;
+}
+*{ box-sizing:border-box; }
+body{ margin:0; padding:36px 18px 60px; background:var(--bg); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:var(--text-primary); }
+.wrap{ max-width:600px; margin:0 auto; position:relative; }
+
+.legend{ position:absolute; top:0; right:0; display:flex; gap:8px; font-size:10.5px; }
+.tag{ padding:3px 9px; border-radius:999px; background:var(--surface); color:var(--text-tertiary); }
+.tag-fact{ color:var(--blue-9); }
+.tag-meta{ color:#c98a1f; }
+
+h1{ font-size:26px; font-weight:800; margin:0 0 6px; text-align:center; }
+.subtitle{ font-size:13px; color:var(--text-secondary); text-align:center; margin:0 0 26px; }
+
+.togglebar{ display:flex; justify-content:center; gap:10px; margin-bottom:6px; }
+.toggle{ font-size:16px; font-weight:700; padding:12px 26px; border-radius:999px; border:2px solid var(--gray-5); background:var(--surface); color:var(--text-secondary); cursor:pointer; transition:all .25s ease; }
+.toggle.active{ border-color:var(--blue-9); background:var(--blue-9); color:#fff; }
+.autostatus{ text-align:center; font-size:11px; color:var(--text-tertiary); margin-bottom:22px; }
+
+.stagebox{ background:var(--surface); border-radius:22px; padding:18px 16px 24px; text-align:center; }
+.scene{ width:100%; max-width:460px; height:auto; display:block; margin:0 auto; }
+
+.leafshape{ fill:var(--leaf); stroke:var(--leafvein); stroke-width:2; }
+.vein{ stroke:var(--leafvein); stroke-width:2; fill:none; opacity:.6; }
+.tissue-dot{ fill:var(--leafdot); opacity:1; transition:opacity .4s; }
+.mode-multi .tissue-dot{ animation:dimflicker 2.6s ease-in-out infinite; }
+
+.mycelium-net{ stroke:var(--hypha); stroke-width:1.5; fill:none; opacity:.8; }
+.mycelium-segment{ animation:hypagrow .8s ease-out forwards; }
+.weakpoint{ fill:var(--alive); transform-box:fill-box; transform-origin:center; opacity:0; r:5.5; }
+.mode-specific .weakpoint{ animation:revealAlive 2.8s ease-out infinite; }
+.mode-specific .weakpoint.target{ animation:revealDead-specific 2.8s ease-out infinite; }
+.mode-multi .weakpoint{ animation:revealDead-multi 2.8s ease-out infinite; }
+.petiole{ stroke:var(--petiole); stroke-width:5; fill:none; stroke-linecap:round; }
+
+.drop{ fill:var(--blue-9); opacity:0; transform-box:fill-box; transform-origin:center; }
+.mode-specific .specific-drop{ animation:dropfall 1.8s ease-in infinite; }
+.mode-multi .multi-drop{ animation:dropfall 1.8s ease-in infinite; }
+
+.modecaption{ font-size:16.5px; font-weight:600; line-height:1.5; margin-top:10px; }
+.specific-only, .multi-only{ display:none; }
+.mode-specific .specific-only{ display:block; }
+.mode-multi .multi-only{ display:block; }
+
+.consequence{ margin-top:14px; font-size:13.5px; color:var(--text-secondary); background:#fff; border-radius:14px; padding:14px 16px; line-height:1.55; text-align:left; }
+.consequence .cite{ color:var(--text-tertiary); font-size:11.5px; }
+
+.refs{ font-size:11px; color:var(--text-tertiary); border-top:1px solid var(--gray-5); padding-top:14px; margin-top:26px; line-height:1.6; }
+
+@keyframes revealAlive{
+  0%, 64%{ opacity:0; fill:var(--alive); r:5.5; }
+  64%, 100%{ opacity:1; fill:var(--alive); animation:weakpulse 1.8s ease-in-out infinite; r:5.5; }
+}
+@keyframes revealDead-specific{
+  0%, 64%{ opacity:0; fill:var(--alive); r:5.5; }
+  64%, 100%{ opacity:.95; fill:var(--dead); r:3.5; }
+}
+@keyframes revealDead-multi{
+  0%, 64%{ opacity:0; fill:var(--alive); r:5.5; }
+  64%, 100%{ opacity:.95; fill:var(--dead); r:3.5; }
+}
+@keyframes weakpulse{ 0%,100%{ r:5.5; } 50%{ r:6.2; } }
+@keyframes hypagrow{ 0%{ stroke-dasharray:30; stroke-dashoffset:30; } 100%{ stroke-dasharray:30; stroke-dashoffset:0; } }
+@keyframes dimflicker{ 0%,100%{ opacity:1; } 50%{ opacity:.45; } }
+@keyframes dropfall{
+  0%{ transform:translateY(-150px); opacity:0; }
+  8%{ opacity:1; }
+  50%{ transform:translateY(0); opacity:1; }
+  65%{ transform:translateY(0); opacity:0; }
+  100%{ transform:translateY(-150px); opacity:0; }
+}
+@media (prefers-reduced-motion: reduce){
+  .fungspot,.drop,.tissue-dot{ animation:none !important; }
+}
+@media (max-width:480px){
+  h1{ font-size:21px; }
+  .toggle{ font-size:14px; padding:10px 18px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="stageWrap">
+
+  <div class="legend">
+    <span class="tag tag-fact">Sourced fact</span>
+    <span class="tag tag-meta">Scene = metaphor</span>
+  </div>
+
+  <h1>One weak point, or many?</h1>
+  <div class="subtitle">Forest Microbiology, Ch. 23 — Kasanen et al. (2022), citing FRAC (2013) &amp; Chao et al. (2011)</div>
+
+  <div class="togglebar">
+    <button class="toggle active" id="btnSpecific" aria-pressed="true">Specific-site</button>
+    <button class="toggle" id="btnMulti" aria-pressed="false">Multi-site</button>
+  </div>
+  <div class="autostatus" id="autostatus">Auto-playing — click a button to pause on one view</div>
+
+  <div class="stagebox">
+    <svg viewBox="0 0 480 300" class="scene">
+      <!-- credit -->
+      <text x="465" y="14" font-size="8" font-weight="600" fill="#8b93a1" text-anchor="end">Animation Designer</text>
+      <text x="465" y="24" font-size="8" font-weight="700" fill="#5b6472" text-anchor="end">Hafiz Umair M. Awan</text>
+
+      <!-- leaf: pointed apex, gently rounded base, short petiole -->
+      <path class="petiole" d="M240,271 C238,282 241,290 239,300"/>
+      <path class="leafshape" d="M240,16
+        C 296,32 348,86 355,150
+        C 360,205 326,254 240,271
+        C 154,254 120,205 125,150
+        C 132,86 184,32 240,16 Z"/>
+      <path class="vein" d="M240,32 C236,110 243,200 240,266"/>
+      <path class="vein" d="M240,68 q-42,6 -72,32"/>
+      <path class="vein" d="M240,68 q42,6 72,32"/>
+      <path class="vein" d="M240,112 q-52,8 -90,38"/>
+      <path class="vein" d="M240,112 q52,8 90,38"/>
+      <path class="vein" d="M240,160 q-56,6 -96,30"/>
+      <path class="vein" d="M240,160 q56,6 96,30"/>
+      <path class="vein" d="M240,208 q-42,7 -70,28"/>
+      <path class="vein" d="M240,208 q42,7 70,28"/>
+
+      <!-- nearby plant tissue / other organisms -->
+      <circle class="tissue-dot" cx="185" cy="95" r="6"/>
+      <circle class="tissue-dot" cx="188" cy="232" r="6"/>
+      <circle class="tissue-dot" cx="305" cy="110" r="6"/>
+
+      <!-- mycelium network: branching hyphae spreading across leaf surface -->
+      <g class="mycelium">
+        <!-- main central threads from infection point -->
+        <path class="mycelium-net mycelium-segment" d="M255,175 Q270,160 285,145" style="animation-delay:0s"/>
+        <path class="mycelium-net mycelium-segment" d="M255,175 Q265,195 272,215" style="animation-delay:.1s"/>
+        <path class="mycelium-net mycelium-segment" d="M255,175 Q240,165 225,155" style="animation-delay:.15s"/>
+        <path class="mycelium-net mycelium-segment" d="M255,175 Q245,200 240,225" style="animation-delay:.2s"/>
+        <path class="mycelium-net mycelium-segment" d="M255,175 Q275,180 295,185" style="animation-delay:.25s"/>
+        <path class="mycelium-net mycelium-segment" d="M255,175 Q235,180 215,185" style="animation-delay:.3s"/>
+
+        <!-- secondary branching -->
+        <path class="mycelium-net mycelium-segment" d="M285,145 Q295,135 305,130" style="animation-delay:.35s"/>
+        <path class="mycelium-net mycelium-segment" d="M285,145 Q280,130 275,115" style="animation-delay:.4s"/>
+        <path class="mycelium-net mycelium-segment" d="M272,215 Q280,230 290,240" style="animation-delay:.45s"/>
+        <path class="mycelium-net mycelium-segment" d="M272,215 Q260,225 250,235" style="animation-delay:.5s"/>
+      </g>
+
+      <!-- weak points (vulnerable junctions in mycelial network) where fungicide acts -->
+      <circle class="weakpoint target" cx="255" cy="175" r="5.5"/>
+      <circle class="weakpoint" cx="285" cy="145" r="5.5"/>
+      <circle class="weakpoint" cx="272" cy="215" r="5.5"/>
+      <circle class="weakpoint" cx="225" cy="155" r="5.5"/>
+      <circle class="weakpoint" cx="240" cy="225" r="5.5"/>
+      <circle class="weakpoint" cx="295" cy="185" r="5.5"/>
+
+      <!-- fungicide droplets, falling on all weak points in both modes -->
+      <circle class="drop specific-drop multi-drop" cx="255" cy="175" r="6" style="animation-delay:0s"/>
+      <circle class="drop specific-drop multi-drop" cx="285" cy="145" r="6" style="animation-delay:.12s"/>
+      <circle class="drop specific-drop multi-drop" cx="272" cy="215" r="6" style="animation-delay:.24s"/>
+      <circle class="drop specific-drop multi-drop" cx="225" cy="155" r="6" style="animation-delay:.36s"/>
+      <circle class="drop specific-drop multi-drop" cx="240" cy="225" r="6" style="animation-delay:.48s"/>
+      <circle class="drop specific-drop multi-drop" cx="295" cy="185" r="6" style="animation-delay:.6s"/>
+    </svg>
+
+    <div class="modecaption">
+      <div class="specific-only">Many drops rain down on the mycelium. But the fungicide only targets one biochemical process — so only one weak point dies. The rest keeps growing.</div>
+      <div class="multi-only">Many drops rain down on the mycelium. The fungicide targets many different biochemical processes at once — so every weak point dies together. The whole network collapses.</div>
+    </div>
+  </div>
+
+  <div class="consequence">
+    <div class="specific-only">Precise: disables a single biochemical process. This is how DMI and QoI fungicides work. <span class="cite">(Hirooka &amp; Ishii, 2013)</span></div>
+    <div class="multi-only">Broad: "active at many biochemical and biophysical sites within the fungal target" — and that breadth is also why it can directly affect organisms other than the fungus (the faint dimming dots nearby). <span class="cite">(Chao et al., 2011 — quoted directly)</span></div>
+  </div>
+
+  <div class="refs">
+    The leaf, mold patch, and droplets are an illustrative scene, not an image from the source. The underlying claims — one target vs. many targets, and the nontarget-organism effect — are from: Kasanen, R., Awan, A. R., Zarsav, A., Sun, H., &amp; Asiegbu, F. O. (2022). Chapter 23 — Forest tree disease control and management. In <i>Forest Microbiology</i> (pp. 426–428). Elsevier. Citing FRAC (2013, www.frac.info), Hirooka &amp; Ishii (2013), and Chao et al. (2011).
+  </div>
+
+</div>
+
+<script>
+var wrap = document.getElementById('stageWrap');
+var btnSpecific = document.getElementById('btnSpecific');
+var btnMulti = document.getElementById('btnMulti');
+var autostatus = document.getElementById('autostatus');
+var mode = 'specific';
+var timer = null;
+
+function setMode(m){
+  mode = m;
+  wrap.classList.remove('mode-specific','mode-multi');
+  wrap.classList.add('mode-' + m);
+  btnSpecific.classList.toggle('active', m === 'specific');
+  btnMulti.classList.toggle('active', m === 'multi');
+  btnSpecific.setAttribute('aria-pressed', m === 'specific');
+  btnMulti.setAttribute('aria-pressed', m === 'multi');
+}
+
+function tick(){ setMode(mode === 'specific' ? 'multi' : 'specific'); }
+
+function startAuto(){
+  autostatus.textContent = 'Auto-playing — click a button to pause on one view';
+  timer = setInterval(tick, 3600);
+}
+
+function stopAuto(m){
+  if(timer){ clearInterval(timer); timer = null; }
+  setMode(m);
+  autostatus.textContent = 'Paused on ' + (m === 'specific' ? 'Specific-site' : 'Multi-site');
+}
+
+btnSpecific.addEventListener('click', function(){ stopAuto('specific'); });
+btnMulti.addEventListener('click', function(){ stopAuto('multi'); });
+
+setMode('specific');
+startAuto();
+</script>
+</body>
+</html>
